@@ -4,40 +4,67 @@
   window.smartFacebookDownloaderLoaded = true;
 
   function getPageName() {
-    const title = document.title || "Facebook";
-    return title.replace(/\s*\|\s*Facebook.*$/i, "").trim();
+    return (document.title || "Facebook")
+      .replace(/\s*\|\s*Facebook.*$/i, "")
+      .trim();
+  }
+
+  function getPostInfo(element) {
+    const post = element.closest('[role="article"]');
+
+    if (!post) {
+      return {
+        title: element.getAttribute("aria-label") || "",
+        caption: ""
+      };
+    }
+
+    const caption = post.innerText || "";
+    const lines = caption
+      .split("\n")
+      .map(line => line.trim())
+      .filter(Boolean);
+
+    return {
+      title: lines[0] || "Facebook Media",
+      caption
+    };
   }
 
   function findMedia() {
     const items = [];
     const seen = new Set();
 
-    document.querySelectorAll("video").forEach((video) => {
+    document.querySelectorAll("video").forEach(video => {
       const url = video.currentSrc || video.src;
 
-      if (url && !seen.has(url)) {
-        seen.add(url);
-        items.push({
-          type: "video",
-          url,
-          title: video.getAttribute("aria-label") || "Facebook Video",
-          caption: ""
-        });
-      }
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+
+      const info = getPostInfo(video);
+
+      items.push({
+        type: "video",
+        url,
+        title: info.title || "Facebook Video",
+        caption: info.caption
+      });
     });
 
-    document.querySelectorAll('img[src*="scontent"]').forEach((img) => {
+    document.querySelectorAll('img[src*="scontent"]').forEach(img => {
       const url = img.src;
 
-      if (url && !seen.has(url)) {
-        seen.add(url);
-        items.push({
-          type: "image",
-          url,
-          title: img.alt || "Facebook Image",
-          caption: ""
-        });
-      }
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+
+      const info = getPostInfo(img);
+
+      items.push({
+        type: "image",
+        url,
+        title: info.title || img.alt || "Facebook Image",
+        caption: info.caption
+      });
     });
 
     return items;
