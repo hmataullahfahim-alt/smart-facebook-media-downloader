@@ -2,8 +2,8 @@
 {
   "manifest_version": 3,
   "name": "Smart Facebook Media Downloader",
-  "version": "1.0.0",
-  "description": "Collect and download authorized Facebook media in separate sessions with captions.",
+  "version": "1.0.1",
+  "description": "Facebook media collector with session-based downloads and captions.",
   "permissions": [
     "activeTab",
     "downloads",
@@ -29,6 +29,6 @@
       ],
       "js": ["content.js"],
       "run_at": "document_idle"
-    }
+    ]
   ]
 }
