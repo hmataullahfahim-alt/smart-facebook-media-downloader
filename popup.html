@@ -5,51 +5,110 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Smart Facebook Downloader</title>
+
   <style>
+    * {
+      box-sizing: border-box;
+    }
+
     body {
-      width: 340px;
-      padding: 16px;
+      width: 360px;
+      padding: 18px;
       margin: 0;
       background: #101827;
       color: #ffffff;
       font-family: Arial, sans-serif;
     }
+
     h2 {
-      margin: 0 0 8px;
+      margin: 0;
       color: #60a5fa;
+      font-size: 21px;
     }
-    p {
-      color: #cbd5e1;
-      font-size: 13px;
+
+    .subtitle {
+      color: #94a3b8;
+      font-size: 12px;
+      margin-bottom: 18px;
     }
+
     button {
       width: 100%;
       padding: 12px;
       margin-top: 10px;
       border: 0;
-      border-radius: 7px;
-      background: #2563eb;
+      border-radius: 8px;
       color: white;
       font-size: 14px;
+      font-weight: bold;
       cursor: pointer;
     }
+
+    #scanBtn {
+      background: #2563eb;
+    }
+
+    #downloadBtn {
+      background: #16a34a;
+    }
+
+    #cancelBtn {
+      background: #dc2626;
+    }
+
+    button:hover {
+      opacity: 0.85;
+    }
+
     #status {
-      margin-top: 15px;
-      padding: 10px;
+      margin-top: 16px;
+      padding: 12px;
+      min-height: 55px;
       background: #1e293b;
-      border-radius: 7px;
+      border-radius: 8px;
+      color: #cbd5e1;
       font-size: 13px;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 15px;
+      color: #64748b;
+      font-size: 11px;
     }
   </style>
 </head>
+
 <body>
+
   <h2>Smart Downloader</h2>
-  <p>Facebook Page / Profile Media Downloader</p>
+  <div class="subtitle">
+    Facebook Page / Profile Media Downloader
+  </div>
 
-  <button id="scanBtn">মিডিয়া খুঁজুন</button>
-  <button id="downloadBtn">সব ডাউনলোড করুন</button>
-  <button id="cancelBtn">ডাউনলোড বন্ধ করুন</button>
+  <button id="scanBtn">
+    🔍 মিডিয়া খুঁজুন
+  </button>
 
-  <div id="status">অবস্থা: প্রস্তুত</div>
+  <button id="downloadBtn">
+    ⬇️ সব ডাউনলোড করুন
+  </button>
+
+  <button id="cancelBtn">
+    ✖ ডাউনলোড বন্ধ করুন
+  </button>
+
+  <div id="status">
+    অবস্থা: প্রস্তুত
+  </div>
+
+  <div class="footer">
+    Smart Facebook Media Downloader
+  </div>
+
+  <script src="popup.js"></script>
+
 </body>
 </html>
