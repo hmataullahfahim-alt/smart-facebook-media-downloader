@@ -1,180 +1,94 @@
 
-const statusBox = document.getElementById("status");
 const scanBtn = document.getElementById("scanBtn");
 const downloadBtn = document.getElementById("downloadBtn");
 const cancelBtn = document.getElementById("cancelBtn");
+const status = document.getElementById("status");
 
 let mediaItems = [];
 let cancelled = false;
 
 function showStatus(message) {
-  statusBox.textContent = message;
+  status.textContent = message;
 }
 
-function safeName(value) {
-  return String(value || "Untitled")
-    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "")
-    .replace(/[. ]+$/g, "")
-    .trim()
-    .slice(0, 100) || "Untitled";
-}
+function renderMedia(items) {
+  const videos = items.filter(item => item.type === "video");
+  const images = items.filter(item => item.type === "image");
 
-function getExtension(item) {
-  try {
-    const url = new URL(item.url);
-    const ext = url.pathname.match(/\.(mp4|jpg|jpeg|png|webp|gif)(?:$)/i);
-    if (ext) return ext[0].toLowerCase();
-  } catch {}
+  let panel = document.getElementById("mediaSummary");
 
-  return item.type === "image" ? ".jpg" : ".mp4";
-}
-
-async function getFacebookTab() {
-  const tabs = await chrome.tabs.query({
-    active: true,
-    currentWindow: true
-  });
-
-  const tab = tabs[0];
-
-  if (!tab || !tab.url || !tab.url.includes("facebook.com")) {
-    throw new Error("আগে Facebook Page/Profile খুলুন।");
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "mediaSummary";
+    status.insertAdjacentElement("afterend", panel);
   }
 
-  return tab;
+  panel.innerHTML = `
+    <div style="margin-top:12px;padding:12px;background:#252525;border-radius:8px;color:white">
+      <h3>🎬 ভিডিও: ${videos.length}টি</h3>
+      <h3>🖼️ ছবি: ${images.length}টি</h3>
+      <hr>
+      <b>ভিডিও তালিকা</b>
+      <div>${videos.map((item, i) =>
+        `<p>${i + 1}. ${escapeHTML(item.title)}</p>`
+      ).join("") || "<p>কোনো সরাসরি ভিডিও URL পাওয়া যায়নি।</p>"}</div>
+      <hr>
+      <b>ছবি তালিকা</b>
+      <div>${images.map((item, i) =>
+        `<p>${i + 1}. ${escapeHTML(item.title)}</p>`
+      ).join("") || "<p>কোনো ছবি পাওয়া যায়নি।</p>"}</div>
+    </div>
+  `;
+}
+
+function escapeHTML(value) {
+  return String(value || "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
 }
 
 scanBtn.addEventListener("click", async () => {
-  try {
-    showStatus("মিডিয়া খোঁজা হচ্ছে...");
+  showStatus("মিডিয়া খোঁজা হচ্ছে...");
 
-    const tab = await getFacebookTab();
+  try {
+    const [tab] = await chrome.tabs.query({
+      active: true,
+      currentWindow: true
+    });
 
     const response = await chrome.tabs.sendMessage(tab.id, {
       action: "SCAN_MEDIA"
     });
 
     if (!response || !response.success) {
-      throw new Error("মিডিয়া পাওয়া যায়নি।");
+      showStatus("মিডিয়া খুঁজে পাওয়া যায়নি।");
+      return;
     }
 
     mediaItems = response.items || [];
 
+    renderMedia(mediaItems);
+
+    const videos = mediaItems.filter(item => item.type === "video").length;
+    const images = mediaItems.filter(item => item.type === "image").length;
+
     showStatus(
-      `পেজ: ${response.pageName}\nমোট মিডিয়া: ${mediaItems.length}টি`
+      `পেজ: ${response.pageName}\nমোট মিডিয়া: ${mediaItems.length}টি\nভিডিও: ${videos}টি | ছবি: ${images}টি`
     );
   } catch (error) {
-    showStatus(error.message);
+    showStatus("সমস্যা: " + error.message);
   }
 });
 
-downloadBtn.addEventListener("click", async () => {
-  if (!mediaItems.length) {
-    showStatus("আগে মিডিয়া খুঁজুন।");
-    return;
-  }
-
-  cancelled = false;
-
-  try {
-    const tab = await getFacebookTab();
-
-    const response = await chrome.tabs.sendMessage(tab.id, {
-      action: "SCAN_MEDIA"
-    });
-
-    const pageName = safeName(response.pageName);
-    const key = `session_${pageName}`;
-
-    const stored = await chrome.storage.local.get(key);
-    const sessionNumber = (stored[key] || 0) + 1;
-
-    await chrome.storage.local.set({
-      [key]: sessionNumber
-    });
-
-    const folder = `${pageName} (${sessionNumber})`;
-    const captions = [];
-    const usedNames = new Set();
-
-    let completed = 0;
-    let failed = 0;
-
-    for (const item of mediaItems) {
-      if (cancelled) break;
-
-      const title = safeName(item.title);
-      const caption = String(item.caption || "").trim();
-
-      captions.push(
-        `Title: ${title}\nCaption:\n${caption}\n---END---`
-      );
-
-      let filename = `${title}${getExtension(item)}`;
-      let base = filename.replace(/\.[^.]+$/, "");
-      const ext = getExtension(item);
-      let count = 2;
-
-      while (usedNames.has(filename.toLowerCase())) {
-        filename = `${base} (${count})${ext}`;
-        count++;
-      }
-
-      usedNames.add(filename.toLowerCase());
-
-      try {
-        await new Promise((resolve, reject) => {
-          chrome.downloads.download({
-            url: item.url,
-            filename: `${folder}/${filename}`,
-            conflictAction: "uniquify"
-          }, downloadId => {
-            if (chrome.runtime.lastError) {
-              reject(new Error(chrome.runtime.lastError.message));
-            } else {
-              resolve(downloadId);
-            }
-          });
-        });
-
-        completed++;
-      } catch (error) {
-        failed++;
-        console.error(error);
-      }
-
-      showStatus(
-        `ফোল্ডার: ${folder}\nডাউনলোড শুরু: ${completed}\nব্যর্থ: ${failed}\nমোট: ${mediaItems.length}`
-      );
-    }
-
-    const txt = captions.join("\n\n");
-    const dataUrl = "data:text/plain;charset=utf-8," + encodeURIComponent(txt);
-
-    await new Promise((resolve, reject) => {
-      chrome.downloads.download({
-        url: dataUrl,
-        filename: `${folder}/Captions.txt`,
-        conflictAction: "uniquify"
-      }, id => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-        } else {
-          resolve(id);
-        }
-      });
-    });
-
-    showStatus(
-      `সেশন: ${folder}\nমিডিয়া: ${completed}\nব্যর্থ: ${failed}\nCaptions.txt তৈরি হয়েছে।`
-    );
-
-  } catch (error) {
-    showStatus(error.message);
-  }
+downloadBtn.addEventListener("click", () => {
+  showStatus("এই সংস্করণে ডাউনলোড সাময়িকভাবে বন্ধ রাখা হয়েছে।");
 });
 
 cancelBtn.addEventListener("click", () => {
   cancelled = true;
-  showStatus("পরবর্তী ডাউনলোডগুলো বন্ধ করা হবে।");
+  showStatus("কাজ বন্ধ করা হয়েছে।");
 });
