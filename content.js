@@ -11,22 +11,13 @@
 
   function getPostInfo(element) {
     const post = element.closest('[role="article"]');
-
-    if (!post) {
-      return {
-        title: element.getAttribute("aria-label") || "",
-        caption: ""
-      };
-    }
-
-    const caption = post.innerText || "";
-    const lines = caption
-      .split("\n")
+    const caption = post?.innerText || "";
+    const lines = caption.split("\n")
       .map(line => line.trim())
       .filter(Boolean);
 
     return {
-      title: lines[0] || "Facebook Media",
+      title: lines[0] || element.getAttribute("aria-label") || "Facebook Media",
       caption
     };
   }
@@ -35,26 +26,48 @@
     const items = [];
     const seen = new Set();
 
+    // Find actual video sources exposed by the page
     document.querySelectorAll("video").forEach(video => {
-      const url = video.currentSrc || video.src;
+      const sources = [
+        video.currentSrc,
+        video.src,
+        video.getAttribute("src"),
+        ...Array.from(video.querySelectorAll("source"))
+          .map(source => source.src || source.getAttribute("src"))
+      ];
 
-      if (!url || seen.has(url)) return;
-      seen.add(url);
+      for (const url of sources) {
+        if (!url || seen.has(url)) continue;
 
-      const info = getPostInfo(video);
+        // Do not treat thumbnail images or blob URLs as direct downloads
+        if (url.startsWith("blob:")) continue;
+        if (!/^https?:\/\//i.test(url)) continue;
 
-      items.push({
-        type: "video",
-        url,
-        title: info.title || "Facebook Video",
-        caption: info.caption
-      });
+        seen.add(url);
+
+        const info = getPostInfo(video);
+
+        items.push({
+          type: "video",
+          url,
+          title: info.title || "Facebook Video",
+          caption: info.caption
+        });
+
+        break;
+      }
     });
 
-    document.querySelectorAll('img[src*="scontent"]').forEach(img => {
-      const url = img.src;
+    // Find images separately; exclude video posters
+    document.querySelectorAll("img").forEach(img => {
+      if (img.closest("video")) return;
+
+      const url = img.currentSrc || img.src;
 
       if (!url || seen.has(url)) return;
+      if (!/^https?:\/\//i.test(url)) return;
+      if (!url.includes("scontent")) return;
+
       seen.add(url);
 
       const info = getPostInfo(img);
